@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 import pytest
 
@@ -68,3 +69,103 @@ max_iterations: 1
 
     with pytest.raises(LoopValidationError, match="name"):
         load_loop(loop_file)
+
+
+@pytest.mark.parametrize(
+    ("yaml_text", "message"),
+    [
+        (
+            """
+name: bad-provider
+goal: Show provider validation.
+provider: imaginary
+steps:
+  - name: plan
+    prompt: Plan.
+max_iterations: 1
+""",
+            "Unsupported provider 'imaginary'",
+        ),
+        (
+            """
+name: bad-iterations
+goal: Show max iteration validation.
+provider: manual
+steps:
+  - name: plan
+    prompt: Plan.
+max_iterations: 0
+""",
+            "max_iterations must be a positive integer",
+        ),
+        (
+            """
+name: empty-steps
+goal: Show step validation.
+provider: manual
+steps: []
+max_iterations: 1
+""",
+            "steps must contain at least one step",
+        ),
+        (
+            """
+name: missing-step-prompt
+goal: Show step validation.
+provider: manual
+steps:
+  - name: plan
+max_iterations: 1
+""",
+            "steps[1].prompt",
+        ),
+        (
+            """
+name: missing-check-command
+goal: Show check validation.
+provider: manual
+steps:
+  - name: plan
+    prompt: Plan.
+checks:
+  - name: tests
+max_iterations: 1
+""",
+            "checks[1].command",
+        ),
+    ],
+)
+def test_validation_errors_are_specific(
+    tmp_path: Path, yaml_text: str, message: str
+) -> None:
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(yaml_text.strip(), encoding="utf-8")
+
+    with pytest.raises(LoopValidationError, match=re.escape(message)):
+        load_loop(loop_file)
+
+
+def test_loads_optional_json_report_path_and_confirm_checks(tmp_path: Path) -> None:
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(
+        """
+name: reports
+goal: Write reports.
+provider: manual
+steps:
+  - name: plan
+    prompt: Plan.
+max_iterations: 1
+safety:
+  confirm_checks: true
+output:
+  report_path: reports/run.md
+  json_report_path: reports/run.json
+""".strip(),
+        encoding="utf-8",
+    )
+
+    loop = load_loop(loop_file)
+
+    assert loop.safety.confirm_checks is True
+    assert loop.output.json_report_path == Path("reports/run.json")

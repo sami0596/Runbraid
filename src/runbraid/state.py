@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from runbraid.checks import all_checks_passed, format_failures
 from runbraid.models import CheckResult
@@ -19,6 +20,7 @@ class StepRecord:
     step_name: str
     provider_status: str
     provider_message: str
+    provider_metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -40,6 +42,7 @@ class RunState:
     last_check_results: list[CheckResult] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
     report_path: Path | None = None
+    json_report_path: Path | None = None
 
     def start_iteration(self) -> None:
         self.iteration += 1
@@ -51,6 +54,7 @@ class RunState:
                 step_name=step_name,
                 provider_status=result.status,
                 provider_message=result.message,
+                provider_metadata=dict(result.metadata),
             )
         )
 
@@ -66,3 +70,8 @@ class RunState:
         self.status = status
         self.reason = reason
         self.finished_at = utc_now()
+
+    @property
+    def duration_seconds(self) -> float:
+        ended_at = self.finished_at or utc_now()
+        return max(0.0, (ended_at - self.started_at).total_seconds())

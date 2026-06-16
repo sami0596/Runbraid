@@ -32,11 +32,13 @@ class ExitConditions:
 class SafetyLimits:
     max_prompt_chars: int = 12000
     max_check_seconds: int = 300
+    confirm_checks: bool = False
 
 
 @dataclass(frozen=True)
 class OutputConfig:
     report_path: Path = Path(".runbraid/report.md")
+    json_report_path: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,7 @@ class CheckResult:
     stdout: str = ""
     stderr: str = ""
     duration_seconds: float = 0.0
+    skipped: bool = False
 
     @property
     def passed(self) -> bool:

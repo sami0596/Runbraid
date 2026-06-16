@@ -9,7 +9,7 @@ from runbraid.loader import load_loop
 from runbraid.models import LoopDefinition, StepDefinition
 from runbraid.providers.base import AgentProvider, ProviderRequest
 from runbraid.providers.manual import ManualProvider
-from runbraid.reports import write_report
+from runbraid.reports import write_json_report, write_report
 from runbraid.state import RunState
 
 
@@ -35,6 +35,7 @@ class LoopRunner:
                 loop.checks,
                 cwd=workdir,
                 timeout_seconds=loop.safety.max_check_seconds,
+                confirm=loop.safety.confirm_checks,
             )
             state.record_check_results(results)
 
@@ -81,10 +82,13 @@ class LoopRunner:
             raise ValueError(f"Unknown provider '{name}'. Available providers: {known}") from exc
 
     def _write_report(self, loop: LoopDefinition, state: RunState, cwd: Path) -> None:
-        report_path = loop.output.report_path
-        if not report_path.is_absolute():
-            report_path = cwd / report_path
-        write_report(loop, state, report_path)
+        write_report(loop, state, resolve_output_path(loop.output.report_path, cwd))
+        if loop.output.json_report_path:
+            write_json_report(
+                loop,
+                state,
+                resolve_output_path(loop.output.json_report_path, cwd),
+            )
 
 
 def render_prompt(
@@ -123,3 +127,7 @@ def _render_failures(failures: list[str]) -> str:
     lines = ["Previous failures:"]
     lines.extend(f"- {failure}" for failure in failures)
     return "\n".join(lines)
+
+
+def resolve_output_path(path: Path, cwd: Path) -> Path:
+    return path if path.is_absolute() else cwd / path

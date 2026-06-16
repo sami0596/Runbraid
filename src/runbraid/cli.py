@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from runbraid import __version__
 from runbraid.loader import LoopValidationError
-from runbraid.runner import LoopRunner
+from runbraid.runner import LoopRunner, resolve_output_path
+from runbraid.loader import load_loop
+from runbraid.schema import loop_schema
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -15,6 +18,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "run":
         return _run(args)
+    if args.command == "schema":
+        return _schema()
 
     parser.print_help()
     return 1
@@ -33,23 +38,65 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--task", help="task input to include in the loop prompt")
     run_parser.add_argument("--input-file", type=Path, help="file containing task input")
     run_parser.add_argument("--cwd", type=Path, default=Path.cwd(), help="working directory")
+    run_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="validate and show the planned loop without running providers or checks",
+    )
+    subparsers.add_parser("schema", help="print the supported loop schema as JSON")
     return parser
+
+
+def _schema() -> int:
+    print(json.dumps(loop_schema(), indent=2))
+    return 0
 
 
 def _run(args: argparse.Namespace) -> int:
     try:
         task_input = _read_task_input(args.task, args.input_file)
+        if args.dry_run:
+            _dry_run(args.loop_file, task_input=task_input, cwd=args.cwd)
+            return 0
         state = LoopRunner().run(args.loop_file, task_input=task_input, cwd=args.cwd)
-    except (LoopValidationError, ValueError, OSError) as exc:
-        print(f"runbraid: {exc}", file=sys.stderr)
+    except LoopValidationError as exc:
+        print(f"Loop validation failed: {exc}", file=sys.stderr)
+        return 1
+    except (ValueError, OSError) as exc:
+        print(f"Run failed: {exc}", file=sys.stderr)
         return 1
 
-    print(f"Runbraid loop: {state.loop_name}")
+    print(f"Runbraid: {state.loop_name}")
     print(f"Status: {state.status}")
     print(f"Reason: {state.reason}")
     if state.report_path:
-        print(f"Report: {state.report_path}")
+        print(f"Markdown report: {state.report_path}")
+    if state.json_report_path:
+        print(f"JSON report: {state.json_report_path}")
     return 0 if state.status == "success" else 2
+
+
+def _dry_run(loop_file: Path, task_input: str | None, cwd: Path) -> None:
+    loop = load_loop(loop_file)
+    print(f"Dry run: {loop.name}")
+    print(f"Provider: {loop.provider}")
+    print(f"Goal: {loop.goal}")
+    if task_input:
+        print("Task input: provided")
+    print(f"Max iterations: {loop.max_iterations}")
+    print("Steps:")
+    for step in loop.steps:
+        print(f"  - {step.name}: {step.prompt}")
+    print("Checks:")
+    if loop.checks:
+        for check in loop.checks:
+            print(f"  - {check.name}: {check.command}")
+    else:
+        print("  - none")
+    print("Reports:")
+    print(f"  - Markdown: {resolve_output_path(loop.output.report_path, cwd)}")
+    if loop.output.json_report_path:
+        print(f"  - JSON: {resolve_output_path(loop.output.json_report_path, cwd)}")
 
 
 def _read_task_input(task: str | None, input_file: Path | None) -> str | None:

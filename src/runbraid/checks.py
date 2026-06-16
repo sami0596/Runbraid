@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from runbraid.models import CheckDefinition, CheckResult
@@ -11,8 +12,16 @@ def run_checks(
     checks: list[CheckDefinition],
     cwd: str | Path | None = None,
     timeout_seconds: int | None = None,
+    confirm: bool = False,
+    confirm_func: Callable[[CheckDefinition], bool] | None = None,
 ) -> list[CheckResult]:
-    return [_run_check(check, cwd, timeout_seconds) for check in checks]
+    results = []
+    for check in checks:
+        if confirm and not _confirm_check(check, confirm_func):
+            results.append(_skipped_result(check))
+            continue
+        results.append(_run_check(check, cwd, timeout_seconds))
+    return results
 
 
 def all_checks_passed(results: list[CheckResult]) -> bool:
@@ -62,6 +71,26 @@ def _run_check(
         stdout=completed.stdout,
         stderr=completed.stderr,
         duration_seconds=time.monotonic() - started,
+    )
+
+
+def _confirm_check(
+    check: CheckDefinition,
+    confirm_func: Callable[[CheckDefinition], bool] | None,
+) -> bool:
+    if confirm_func is not None:
+        return confirm_func(check)
+    answer = input(f"Run check '{check.name}' ({check.command})? [y/N] ")
+    return answer.strip().lower() in {"y", "yes"}
+
+
+def _skipped_result(check: CheckDefinition) -> CheckResult:
+    return CheckResult(
+        name=check.name,
+        command=check.command,
+        exit_code=130,
+        stderr="check skipped by user",
+        skipped=True,
     )
 
 

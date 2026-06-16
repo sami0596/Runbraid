@@ -53,3 +53,33 @@ output:
     assert len(provider.requests) == 1
     assert provider.requests[0].failures == []
     assert state.last_check_results[0].passed is False
+
+
+def test_runner_writes_json_report_when_configured(tmp_path: Path) -> None:
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(
+        f"""
+name: json-run
+description: A loop with JSON output.
+goal: Write both reports.
+provider: manual
+steps:
+  - name: attempt
+    prompt: Try.
+checks:
+  - name: passing check
+    command: {sys.executable} -c "import sys; sys.exit(0)"
+max_iterations: 1
+output:
+  report_path: report.md
+  json_report_path: report.json
+""".strip(),
+        encoding="utf-8",
+    )
+
+    state = LoopRunner(providers={"manual": RecordingProvider()}).run(loop_file, cwd=tmp_path)
+
+    assert state.status == "success"
+    assert state.report_path == tmp_path / "report.md"
+    assert state.json_report_path == tmp_path / "report.json"
+    assert (tmp_path / "report.json").exists()

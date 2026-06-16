@@ -2,11 +2,11 @@
 
 Providers are the boundary between Runbraid and a coding agent.
 
-Runbraid v0.1 ships only one provider:
+Runbraid v0.2 ships one provider:
 
 - `manual`: prints the prompt and waits for the user to continue
 
-This is intentional. v0.1 should prove the loop engine without pretending to integrate with tools it does not actually call.
+This is intentional. Runbraid should prove the loop engine without pretending to integrate with tools it does not actually call.
 
 ## Interface
 

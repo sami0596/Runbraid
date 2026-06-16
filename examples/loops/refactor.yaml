@@ -1,0 +1,29 @@
+name: refactor
+description: Improve code structure while preserving behavior.
+goal: Make the code easier to understand without changing observable behavior.
+provider: manual
+inputs:
+  task: Describe the refactor target and the behavior that must stay unchanged.
+steps:
+  - name: scope
+    prompt: Identify the smallest safe refactor boundary and the checks that protect it.
+  - name: refactor
+    prompt: Make a small structural improvement without changing behavior.
+  - name: review
+    prompt: Review the diff for behavior changes, naming clarity, and unnecessary churn.
+checks:
+  - name: tests
+    command: python -m pytest -q
+retry:
+  on_check_failure: true
+exit:
+  success: all_checks_pass
+  failure: max_iterations
+max_iterations: 2
+safety:
+  max_prompt_chars: 12000
+  max_check_seconds: 300
+  confirm_checks: false
+output:
+  report_path: .runbraid/reports/refactor.md
+  json_report_path: .runbraid/reports/refactor.json

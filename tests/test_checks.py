@@ -30,3 +30,24 @@ def test_captures_failing_check(tmp_path: Path) -> None:
     assert results[0].passed is False
     assert results[0].exit_code == 7
     assert "456" in results[0].stdout
+
+
+def test_skips_check_when_confirmation_is_declined(tmp_path: Path) -> None:
+    marker = tmp_path / "ran.txt"
+
+    results = run_checks(
+        [
+            CheckDefinition(
+                name="dangerous",
+                command=f'{sys.executable} -c "from pathlib import Path; Path(r\'{marker}\').write_text(\'ran\')"',
+            )
+        ],
+        cwd=tmp_path,
+        confirm=True,
+        confirm_func=lambda check: False,
+    )
+
+    assert results[0].passed is False
+    assert results[0].skipped is True
+    assert "skipped by user" in results[0].stderr
+    assert not marker.exists()

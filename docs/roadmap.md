@@ -1,6 +1,6 @@
 # Roadmap
 
-## v0.1
+## Done In v0.1
 
 - YAML loop definitions
 - manual provider
@@ -10,13 +10,30 @@
 - markdown reports
 - pytest coverage for core behavior
 
+## Done In v0.2
+
+- stronger loop validation
+- optional JSON reports
+- dry-run mode
+- check confirmation with `safety.confirm_checks`
+- reusable example loops for features, bugfixes, tests, and refactors
+- template documentation
+- readable CLI status and report output
+
+## Done In v0.2.1
+
+- documentation drift cleanup
+- clearer README status and audience sections
+- clearer loop schema reference
+- `runbraid schema` machine-readable schema description
+- packaging metadata review
+
 ## Next
 
-- richer schema validation and helpful error messages
-- JSON reports for automation
-- provider adapters for real coding-agent tools
-- reusable loop templates
+- real provider adapters for tools such as Codex, Claude Code, and Aider
+- stronger command safety policies
 - checkpoint and resume support
-- structured failure summaries
-- safer local command execution
-- examples for common project types
+- structured step outputs
+- richer failure summaries
+- JSON schema file generation if external tooling needs it
+- more examples for common project types

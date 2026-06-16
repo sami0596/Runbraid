@@ -2,7 +2,7 @@
 
 Runbraid runs local commands. Treat loop files as executable workflow definitions.
 
-## v0.1 Limits
+## v0.2 Safety Controls
 
 `max_iterations`
 : Prevents unbounded retry loops.
@@ -13,6 +13,9 @@ Runbraid runs local commands. Treat loop files as executable workflow definition
 `max_check_seconds`
 : Limits each local check command.
 
+`confirm_checks`
+: When true, asks before each shell check. If a check is declined, Runbraid records it as skipped and failed.
+
 ## Local Command Risk
 
 Checks run through the local shell in the selected working directory. Do not run loops you do not trust. Review check commands before running them.
@@ -21,7 +24,6 @@ Checks run through the local shell in the selected working directory. Do not run
 
 - allowlisted commands
 - workspace change summaries
-- dry-run mode
 - stronger report metadata
 - optional sandbox execution
 - explicit confirmation for risky commands

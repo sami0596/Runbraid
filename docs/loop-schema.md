@@ -1,44 +1,51 @@
 # Loop Schema
 
-Loop files are YAML.
+Loop files are YAML. Run `runbraid schema` to print a machine-readable description of the supported fields.
 
-## Fields
+Runbraid v0.2 supports one provider: `manual`.
 
-`name`
-: Human-readable loop name. Required.
+## Field Reference
 
-`description`
-: Short explanation of what the loop is for.
+| Field | Required | Type | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `name` | yes | string | none | Human-readable loop name. |
+| `description` | no | string | `""` | Short explanation of what the loop is for. |
+| `goal` | yes | string | none | Outcome the loop is trying to reach. |
+| `provider` | yes | string | none | Must be `manual` in v0.2. |
+| `inputs` | no | mapping | `{}` | Free-form values rendered into prompts. |
+| `steps` | yes | list | none | Ordered provider prompt steps. Must contain at least one item. |
+| `checks` | no | list | `[]` | Shell commands run after each iteration. |
+| `retry` | no | mapping | `on_check_failure: true` | Retry behavior after failed checks. |
+| `exit` | no | mapping | `success: all_checks_pass`, `failure: max_iterations` | Exit condition labels. |
+| `max_iterations` | yes | integer | none | Positive maximum loop iteration count. |
+| `safety` | no | mapping | see below | Prompt, check, and confirmation limits. |
+| `output` | no | mapping | see below | Report output paths. |
 
-`goal`
-: The outcome the loop is trying to reach. Required.
+## Nested Fields
 
-`provider`
-: Provider name. v0.1 supports `manual`. Required.
+`steps[]`
+: Each step requires `name` and `prompt`.
 
-`inputs`
-: Free-form mapping passed into prompts. Common keys are `task`, `context`, and `constraints`.
+`checks[]`
+: Each check requires `name` and `command`.
 
-`steps`
-: Ordered list of step prompts. Each step needs `name` and `prompt`. Required.
+`retry.on_check_failure`
+: Boolean. Defaults to `true`. When true, failed checks feed into the next iteration until `max_iterations`.
 
-`checks`
-: Local shell commands to run after each iteration. Each check needs `name` and `command`.
+`safety.max_prompt_chars`
+: Positive integer. Defaults to `12000`.
 
-`retry`
-: Retry behavior. v0.1 supports `on_check_failure`.
+`safety.max_check_seconds`
+: Positive integer. Defaults to `300`.
 
-`exit`
-: Exit labels. v0.1 supports `success: all_checks_pass` and `failure: max_iterations`.
+`safety.confirm_checks`
+: Boolean. Defaults to `false`. When true, Runbraid asks before each shell check. Declined checks are recorded as skipped and failed.
 
-`max_iterations`
-: Maximum loop iterations before safe stop. Required.
+`output.report_path`
+: Markdown report path. Defaults to `.runbraid/report.md`.
 
-`safety`
-: Safety limits. v0.1 supports `max_prompt_chars` and `max_check_seconds`.
-
-`output`
-: Report settings. v0.1 supports `report_path`.
+`output.json_report_path`
+: Optional JSON report path. Defaults to unset.
 
 ## Example
 
@@ -64,6 +71,8 @@ max_iterations: 3
 safety:
   max_prompt_chars: 12000
   max_check_seconds: 300
+  confirm_checks: false
 output:
   report_path: .runbraid/reports/feature.md
+  json_report_path: .runbraid/reports/feature.json
 ```

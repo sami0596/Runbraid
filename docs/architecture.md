@@ -1,6 +1,6 @@
 # Architecture
 
-Runbraid v0.1 is a small Python CLI package.
+Runbraid v0.2 is a small Python CLI package.
 
 ## Modules
 
@@ -11,7 +11,8 @@ Runbraid v0.1 is a small Python CLI package.
 - `state.py` records provider actions, check results, status, and timing.
 - `checks.py` runs local shell commands and captures output.
 - `guards.py` enforces safety limits.
-- `reports.py` writes a final markdown report.
+- `reports.py` writes final markdown and JSON reports.
+- `schema.py` exports a machine-readable loop schema description.
 - `providers/base.py` defines the provider interface.
 - `providers/manual.py` implements the local manual provider.
 
@@ -24,7 +25,11 @@ Runbraid v0.1 is a small Python CLI package.
 5. The runner executes configured checks.
 6. Failed checks are recorded and included in the next iteration prompt.
 7. The run stops when all checks pass or `max_iterations` is reached.
-8. A markdown report is written.
+8. Markdown and optional JSON reports are written.
+
+Dry-run mode stops after validation and preview output. It does not call providers, run checks, or write reports.
+
+The `schema` command prints the supported loop-file shape as JSON. It is documentation for tools and users; `loader.py` remains the runtime validator.
 
 ## Provider Boundary
 

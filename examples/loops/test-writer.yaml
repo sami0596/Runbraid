@@ -1,0 +1,29 @@
+name: test-writer
+description: Add focused tests before changing production behavior.
+goal: Write useful tests that capture the requested behavior or bug.
+provider: manual
+inputs:
+  task: Describe the behavior that needs test coverage.
+steps:
+  - name: understand
+    prompt: Identify the behavior under test and the smallest meaningful test case.
+  - name: write-test
+    prompt: Add or update tests that fail for the right reason before implementation.
+  - name: review-test
+    prompt: Review the test names, assertions, and setup for clarity.
+checks:
+  - name: tests
+    command: python -m pytest -q
+retry:
+  on_check_failure: true
+exit:
+  success: all_checks_pass
+  failure: max_iterations
+max_iterations: 2
+safety:
+  max_prompt_chars: 12000
+  max_check_seconds: 300
+  confirm_checks: false
+output:
+  report_path: .runbraid/reports/test-writer.md
+  json_report_path: .runbraid/reports/test-writer.json

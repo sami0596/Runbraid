@@ -23,5 +23,7 @@ max_iterations: 3
 safety:
   max_prompt_chars: 12000
   max_check_seconds: 300
+  confirm_checks: false
 output:
   report_path: .runbraid/reports/bugfix.md
+  json_report_path: .runbraid/reports/bugfix.json
