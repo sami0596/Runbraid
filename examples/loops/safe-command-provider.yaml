@@ -1,0 +1,45 @@
+name: safe-command-provider-demo
+description: Run the fake command provider with explicit allow and deny policies.
+goal: Demonstrate command safety policy previews and execution.
+provider: command
+provider_config:
+  command:
+    - python
+    - examples/fake_agent.py
+  timeout_seconds: 300
+inputs:
+  task: Show how command safety policies make local provider execution clearer.
+steps:
+  - name: agent
+    prompt: Read the task and explain what command safety is protecting.
+checks:
+  - name: tests
+    command: python -m pytest -q
+retry:
+  on_check_failure: true
+exit:
+  success: all_checks_pass
+  failure: max_iterations
+max_iterations: 1
+safety:
+  max_prompt_chars: 12000
+  max_check_seconds: 300
+  confirm_provider: false
+  confirm_checks: false
+  allowed_provider_commands:
+    - python
+  denied_provider_commands:
+    - git
+    - rm
+    - del
+    - powershell
+  allowed_check_commands:
+    - python
+  denied_check_commands:
+    - git
+    - rm
+    - del
+    - powershell
+output:
+  report_path: .runbraid/reports/safe-command-provider.md
+  json_report_path: .runbraid/reports/safe-command-provider.json

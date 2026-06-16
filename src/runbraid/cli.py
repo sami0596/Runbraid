@@ -7,6 +7,7 @@ from pathlib import Path
 
 from runbraid import __version__
 from runbraid.loader import LoopValidationError
+from runbraid.policy import evaluate_command_policy
 from runbraid.runner import LoopRunner, resolve_output_path
 from runbraid.loader import load_loop
 from runbraid.schema import loop_schema
@@ -80,6 +81,16 @@ def _dry_run(loop_file: Path, task_input: str | None, cwd: Path) -> None:
     loop = load_loop(loop_file)
     print(f"Dry run: {loop.name}")
     print(f"Provider: {loop.provider}")
+    if loop.provider == "command":
+        provider_policy = evaluate_command_policy(
+            loop.provider_config.command,
+            allowed=loop.safety.allowed_provider_commands,
+            denied=loop.safety.denied_provider_commands,
+        )
+        print(f"Provider command: {' '.join(loop.provider_config.command)}")
+        print(f"Provider command policy: {provider_policy.reason}")
+        if provider_policy.warning:
+            print(f"Provider command policy warning: {provider_policy.warning}")
     print(f"Goal: {loop.goal}")
     if task_input:
         print("Task input: provided")
@@ -91,6 +102,14 @@ def _dry_run(loop_file: Path, task_input: str | None, cwd: Path) -> None:
     if loop.checks:
         for check in loop.checks:
             print(f"  - {check.name}: {check.command}")
+            policy = evaluate_command_policy(
+                check.command,
+                allowed=loop.safety.allowed_check_commands,
+                denied=loop.safety.denied_check_commands,
+            )
+            print(f"    Policy: {policy.reason}")
+            if policy.warning:
+                print(f"    Check policy warning: {policy.warning}")
     else:
         print("  - none")
     print("Reports:")

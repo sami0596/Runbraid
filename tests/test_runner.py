@@ -83,3 +83,113 @@ output:
     assert state.report_path == tmp_path / "report.md"
     assert state.json_report_path == tmp_path / "report.json"
     assert (tmp_path / "report.json").exists()
+
+
+def test_runner_uses_configured_command_provider(tmp_path: Path) -> None:
+    marker = tmp_path / "prompt.txt"
+    script = tmp_path / "agent.py"
+    script.write_text(
+        f"import sys\nfrom pathlib import Path\nPath(r'{marker}').write_text(sys.stdin.read())\nprint('agent ok')\n",
+        encoding="utf-8",
+    )
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(
+        f"""
+name: command-run
+goal: Run a command provider.
+provider: command
+provider_config:
+  command:
+    - {sys.executable}
+    - {script}
+  timeout_seconds: 5
+steps:
+  - name: agent
+    prompt: Do the command-provider work.
+checks:
+  - name: passing check
+    command: {sys.executable} -c "import sys; sys.exit(0)"
+max_iterations: 1
+output:
+  report_path: report.md
+  json_report_path: report.json
+""".strip(),
+        encoding="utf-8",
+    )
+
+    state = LoopRunner().run(loop_file, cwd=tmp_path)
+
+    assert state.status == "success"
+    assert "Do the command-provider work." in marker.read_text(encoding="utf-8")
+    assert state.step_records[0].provider_status == "succeeded"
+    assert state.step_records[0].provider_metadata["stdout"] == "agent ok\n"
+
+
+def test_runner_stops_when_command_provider_fails(tmp_path: Path) -> None:
+    script = tmp_path / "agent.py"
+    script.write_text("import sys\nprint('provider failed', file=sys.stderr)\nsys.exit(5)\n", encoding="utf-8")
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(
+        f"""
+name: command-fail
+goal: Stop on provider failure.
+provider: command
+provider_config:
+  command:
+    - {sys.executable}
+    - {script}
+steps:
+  - name: agent
+    prompt: Fail cleanly.
+checks:
+  - name: should not run
+    command: {sys.executable} -c "raise SystemExit(0)"
+max_iterations: 1
+output:
+  report_path: report.md
+""".strip(),
+        encoding="utf-8",
+    )
+
+    state = LoopRunner().run(loop_file, cwd=tmp_path)
+
+    assert state.status == "failed"
+    assert "provider step 'agent' failed" in state.reason
+    assert state.check_runs == []
+    assert "provider failed" in state.step_records[0].provider_metadata["stderr"]
+
+
+def test_runner_blocks_command_provider_by_policy(tmp_path: Path) -> None:
+    executable = Path(sys.executable).name
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(
+        f"""
+name: command-policy
+goal: Block denied provider command.
+provider: command
+provider_config:
+  command:
+    - {sys.executable}
+    - -c
+    - "print('should not run')"
+steps:
+  - name: agent
+    prompt: Block this.
+max_iterations: 1
+safety:
+  allowed_provider_commands:
+    - {executable}
+  denied_provider_commands:
+    - {executable}
+output:
+  report_path: report.md
+  json_report_path: report.json
+""".strip(),
+        encoding="utf-8",
+    )
+
+    state = LoopRunner().run(loop_file, cwd=tmp_path)
+
+    assert state.status == "failed"
+    assert state.step_records[0].provider_metadata["policy_allowed"] is False
+    assert "denied by policy" in state.step_records[0].provider_metadata["policy_reason"]

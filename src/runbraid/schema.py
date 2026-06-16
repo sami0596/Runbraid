@@ -20,6 +20,25 @@ def loop_schema() -> dict[str, Any]:
                 **_field("string", True, "Provider name."),
                 "allowed": sorted(SUPPORTED_PROVIDERS),
             },
+            "provider_config": {
+                **_field("mapping", False, "Provider-specific settings.", {}),
+                "properties": {
+                    "command": {
+                        **_field(
+                            "list",
+                            True,
+                            "Command argv list for the command provider.",
+                        ),
+                        "items": "string",
+                    },
+                    "timeout_seconds": _field(
+                        "integer",
+                        False,
+                        "Provider command timeout in seconds.",
+                        300,
+                    ),
+                },
+            },
             "inputs": _field(
                 "mapping",
                 False,
@@ -99,6 +118,36 @@ def loop_schema() -> dict[str, Any]:
                         False,
                         "Ask before running each shell check.",
                         False,
+                    ),
+                    "confirm_provider": _field(
+                        "boolean",
+                        False,
+                        "Ask before running the provider command.",
+                        False,
+                    ),
+                    "allowed_provider_commands": _field(
+                        "list",
+                        False,
+                        "Allowed provider command executables.",
+                        [],
+                    ),
+                    "denied_provider_commands": _field(
+                        "list",
+                        False,
+                        "Denied provider command executables.",
+                        [],
+                    ),
+                    "allowed_check_commands": _field(
+                        "list",
+                        False,
+                        "Allowed check command executables.",
+                        [],
+                    ),
+                    "denied_check_commands": _field(
+                        "list",
+                        False,
+                        "Denied check command executables.",
+                        [],
                     ),
                 },
             },

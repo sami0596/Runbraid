@@ -1,0 +1,31 @@
+name: command-provider-demo
+description: Run a local command provider using the safe fake agent.
+goal: Demonstrate passing a Runbraid prompt to a local agent-like command.
+provider: command
+provider_config:
+  command:
+    - python
+    - examples/fake_agent.py
+  timeout_seconds: 300
+inputs:
+  task: Show how a local coding-agent command receives a rendered prompt.
+steps:
+  - name: agent
+    prompt: Read the task and explain what you would do next.
+checks:
+  - name: tests
+    command: python -m pytest -q
+retry:
+  on_check_failure: true
+exit:
+  success: all_checks_pass
+  failure: max_iterations
+max_iterations: 1
+safety:
+  max_prompt_chars: 12000
+  max_check_seconds: 300
+  confirm_provider: false
+  confirm_checks: false
+output:
+  report_path: .runbraid/reports/command-provider.md
+  json_report_path: .runbraid/reports/command-provider.json

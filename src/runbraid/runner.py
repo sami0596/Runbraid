@@ -8,6 +8,7 @@ from runbraid.guards import enforce_prompt_limit
 from runbraid.loader import load_loop
 from runbraid.models import LoopDefinition, StepDefinition
 from runbraid.providers.base import AgentProvider, ProviderRequest
+from runbraid.providers.command import CommandProvider
 from runbraid.providers.manual import ManualProvider
 from runbraid.reports import write_json_report, write_report
 from runbraid.state import RunState
@@ -24,18 +25,23 @@ class LoopRunner:
         cwd: str | Path | None = None,
     ) -> RunState:
         loop = load_loop(loop_file)
-        provider = self._provider_for(loop.provider)
         workdir = Path(cwd) if cwd is not None else Path.cwd()
+        provider = self._provider_for(loop, workdir)
         state = RunState(loop_name=loop.name)
 
         for _ in range(loop.max_iterations):
             state.start_iteration()
-            self._run_steps(loop, provider, state, task_input)
+            if not self._run_steps(loop, provider, state, task_input):
+                state.finish("failed", f"provider step '{state.step_records[-1].step_name}' failed")
+                self._write_report(loop, state, workdir)
+                return state
             results = run_checks(
                 loop.checks,
                 cwd=workdir,
                 timeout_seconds=loop.safety.max_check_seconds,
                 confirm=loop.safety.confirm_checks,
+                allowed_commands=loop.safety.allowed_check_commands,
+                denied_commands=loop.safety.denied_check_commands,
             )
             state.record_check_results(results)
 
@@ -59,7 +65,7 @@ class LoopRunner:
         provider: AgentProvider,
         state: RunState,
         task_input: str | None,
-    ) -> None:
+    ) -> bool:
         for step in loop.steps:
             prompt = render_prompt(loop, step, state, task_input)
             enforce_prompt_limit(prompt, loop.safety)
@@ -73,13 +79,27 @@ class LoopRunner:
                 )
             )
             state.record_provider_result(step.name, result)
+            if result.status == "failed":
+                return False
+        return True
 
-    def _provider_for(self, name: str) -> AgentProvider:
+    def _provider_for(self, loop: LoopDefinition, cwd: Path) -> AgentProvider:
+        if loop.provider == "command":
+            return CommandProvider(
+                command=loop.provider_config.command,
+                timeout_seconds=loop.provider_config.timeout_seconds,
+                cwd=cwd,
+                confirm=loop.safety.confirm_provider,
+                allowed_commands=loop.safety.allowed_provider_commands,
+                denied_commands=loop.safety.denied_provider_commands,
+            )
         try:
-            return self.providers[name]
+            return self.providers[loop.provider]
         except KeyError as exc:
             known = ", ".join(sorted(self.providers)) or "none"
-            raise ValueError(f"Unknown provider '{name}'. Available providers: {known}") from exc
+            raise ValueError(
+                f"Unknown provider '{loop.provider}'. Available providers: {known}"
+            ) from exc
 
     def _write_report(self, loop: LoopDefinition, state: RunState, cwd: Path) -> None:
         write_report(loop, state, resolve_output_path(loop.output.report_path, cwd))

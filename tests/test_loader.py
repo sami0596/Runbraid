@@ -52,6 +52,12 @@ def test_loads_loop_yaml(tmp_path: Path) -> None:
     assert loop.output.report_path == Path("reports/feature.md")
 
 
+def test_all_example_loops_validate() -> None:
+    for loop_file in Path("examples/loops").glob("*.yaml"):
+        loop = load_loop(loop_file)
+        assert loop.name
+
+
 def test_validates_required_fields(tmp_path: Path) -> None:
     loop_file = tmp_path / "loop.yaml"
     loop_file.write_text(
@@ -169,3 +175,119 @@ output:
 
     assert loop.safety.confirm_checks is True
     assert loop.output.json_report_path == Path("reports/run.json")
+
+
+def test_loads_command_provider_config_and_confirmation(tmp_path: Path) -> None:
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(
+        """
+name: command-loop
+goal: Run a local agent command.
+provider: command
+provider_config:
+  command:
+    - python
+    - examples/fake_agent.py
+  timeout_seconds: 12
+steps:
+  - name: agent
+    prompt: Act on this task.
+max_iterations: 1
+safety:
+  confirm_provider: true
+  allowed_provider_commands:
+    - python
+  denied_provider_commands:
+    - git
+  allowed_check_commands:
+    - pytest
+  denied_check_commands:
+    - powershell
+""".strip(),
+        encoding="utf-8",
+    )
+
+    loop = load_loop(loop_file)
+
+    assert loop.provider == "command"
+    assert loop.provider_config.command == ["python", "examples/fake_agent.py"]
+    assert loop.provider_config.timeout_seconds == 12
+    assert loop.safety.confirm_provider is True
+    assert loop.safety.allowed_provider_commands == ["python"]
+    assert loop.safety.denied_provider_commands == ["git"]
+    assert loop.safety.allowed_check_commands == ["pytest"]
+    assert loop.safety.denied_check_commands == ["powershell"]
+
+
+@pytest.mark.parametrize(
+    ("yaml_text", "message"),
+    [
+        (
+            """
+name: missing-command-config
+goal: Run a command provider.
+provider: command
+steps:
+  - name: agent
+    prompt: Act.
+max_iterations: 1
+""",
+            "provider_config.command is required for provider 'command'",
+        ),
+        (
+            """
+name: empty-command-config
+goal: Run a command provider.
+provider: command
+provider_config:
+  command: []
+steps:
+  - name: agent
+    prompt: Act.
+max_iterations: 1
+""",
+            "provider_config.command must be a non-empty list of strings",
+        ),
+        (
+            """
+name: bad-command-timeout
+goal: Run a command provider.
+provider: command
+provider_config:
+  command:
+    - python
+  timeout_seconds: 0
+steps:
+  - name: agent
+    prompt: Act.
+max_iterations: 1
+""",
+            "provider_config.timeout_seconds must be a positive integer",
+        ),
+        (
+            """
+name: bad-confirm-provider
+goal: Run a command provider.
+provider: command
+provider_config:
+  command:
+    - python
+steps:
+  - name: agent
+    prompt: Act.
+max_iterations: 1
+safety:
+  confirm_provider: not-bool
+""",
+            "safety.confirm_provider must be a boolean",
+        ),
+    ],
+)
+def test_command_provider_config_validation(
+    tmp_path: Path, yaml_text: str, message: str
+) -> None:
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(yaml_text.strip(), encoding="utf-8")
+
+    with pytest.raises(LoopValidationError, match=re.escape(message)):
+        load_loop(loop_file)

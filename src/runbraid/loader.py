@@ -10,6 +10,7 @@ from runbraid.models import (
     ExitConditions,
     LoopDefinition,
     OutputConfig,
+    ProviderConfig,
     RetryRules,
     SafetyLimits,
     StepDefinition,
@@ -20,7 +21,7 @@ class LoopValidationError(ValueError):
     """Raised when a loop file cannot be used."""
 
 
-SUPPORTED_PROVIDERS = {"manual"}
+SUPPORTED_PROVIDERS = {"command", "manual"}
 
 
 def load_loop(path: str | Path) -> LoopDefinition:
@@ -40,6 +41,7 @@ def load_loop(path: str | Path) -> LoopDefinition:
         description=_optional_string(data.get("description"), "description"),
         goal=_require_string(data["goal"], "goal"),
         provider=_parse_provider(data["provider"]),
+        provider_config=_parse_provider_config(data.get("provider_config", {}), data["provider"]),
         inputs=_optional_mapping(data.get("inputs"), "inputs"),
         steps=_parse_steps(data["steps"]),
         checks=_parse_checks(data.get("checks", [])),
@@ -99,6 +101,17 @@ def _require_bool(value: Any, field: str) -> bool:
     return value
 
 
+def _optional_string_list(value: Any, field: str) -> list[str]:
+    if value is None:
+        return []
+    if (
+        not isinstance(value, list)
+        or any(not isinstance(item, str) or not item.strip() for item in value)
+    ):
+        raise LoopValidationError(f"{field} must be a list of non-empty strings")
+    return list(value)
+
+
 def _parse_provider(value: Any) -> str:
     provider = _require_string(value, "provider")
     if provider not in SUPPORTED_PROVIDERS:
@@ -147,6 +160,31 @@ def _require_list(value: Any, field: str) -> list[Any]:
     return value
 
 
+def _parse_provider_config(value: Any, provider_value: Any) -> ProviderConfig:
+    provider = _require_string(provider_value, "provider")
+    data = _optional_mapping(value, "provider_config")
+    if provider != "command":
+        return ProviderConfig()
+
+    if "command" not in data:
+        raise LoopValidationError("provider_config.command is required for provider 'command'")
+    command = data["command"]
+    if (
+        not isinstance(command, list)
+        or not command
+        or any(not isinstance(part, str) or not part for part in command)
+    ):
+        raise LoopValidationError(
+            "provider_config.command must be a non-empty list of strings"
+        )
+    return ProviderConfig(
+        command=list(command),
+        timeout_seconds=_require_positive_int(
+            data.get("timeout_seconds", 300), "provider_config.timeout_seconds"
+        ),
+    )
+
+
 def _parse_retry(value: Any) -> RetryRules:
     data = _optional_mapping(value, "retry")
     raw = data.get("on_check_failure", True)
@@ -172,6 +210,21 @@ def _parse_safety(value: Any) -> SafetyLimits:
         ),
         confirm_checks=_require_bool(
             data.get("confirm_checks", False), "safety.confirm_checks"
+        ),
+        confirm_provider=_require_bool(
+            data.get("confirm_provider", False), "safety.confirm_provider"
+        ),
+        allowed_provider_commands=_optional_string_list(
+            data.get("allowed_provider_commands"), "safety.allowed_provider_commands"
+        ),
+        denied_provider_commands=_optional_string_list(
+            data.get("denied_provider_commands"), "safety.denied_provider_commands"
+        ),
+        allowed_check_commands=_optional_string_list(
+            data.get("allowed_check_commands"), "safety.allowed_check_commands"
+        ),
+        denied_check_commands=_optional_string_list(
+            data.get("denied_check_commands"), "safety.denied_check_commands"
         ),
     )
 

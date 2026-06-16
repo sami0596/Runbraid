@@ -73,3 +73,85 @@ def test_writes_json_report(tmp_path: Path) -> None:
     assert data["provider_actions"][0]["step_name"] == "plan"
     assert data["check_results"][0]["results"][0]["name"] == "tests"
     assert data["duration_seconds"] >= 0
+
+
+def test_reports_include_command_provider_metadata(tmp_path: Path) -> None:
+    loop = LoopDefinition(
+        name="command-report",
+        description="Run command provider.",
+        goal="Capture provider metadata.",
+        provider="command",
+        inputs={},
+        steps=[StepDefinition(name="agent", prompt="Run.")],
+        checks=[],
+        max_iterations=1,
+        output=OutputConfig(report_path=Path("report.md"), json_report_path=Path("report.json")),
+    )
+    state = RunState(loop_name=loop.name)
+    state.start_iteration()
+    state.record_provider_result(
+        "agent",
+        ProviderResult(
+            status="succeeded",
+            message="command exited 0",
+            metadata={
+                "provider": "command",
+                "command": ["agent"],
+                "exit_code": 0,
+                "stdout": "x" * 6000,
+                "stderr": "",
+                "duration_seconds": 0.1,
+                "policy_allowed": True,
+                "policy_reason": "allowed by policy",
+                "policy_warning": "",
+            },
+        ),
+    )
+    state.finish("success", "all checks passed")
+
+    markdown_path = write_report(loop, state, tmp_path / "report.md")
+    json_path = write_json_report(loop, state, tmp_path / "report.json")
+    markdown = markdown_path.read_text(encoding="utf-8")
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+
+    assert "Provider command: `agent`" in markdown
+    assert "Provider policy: allowed by policy" in markdown
+    assert "truncated" in markdown
+    assert data["provider_actions"][0]["metadata"]["stdout"].endswith("[truncated]")
+
+
+def test_reports_include_check_policy_result(tmp_path: Path) -> None:
+    loop = LoopDefinition(
+        name="check-policy",
+        description="Run check policy.",
+        goal="Capture check policy metadata.",
+        provider="manual",
+        inputs={},
+        steps=[StepDefinition(name="agent", prompt="Run.")],
+        checks=[],
+        max_iterations=1,
+        output=OutputConfig(report_path=Path("report.md"), json_report_path=Path("report.json")),
+    )
+    state = RunState(loop_name=loop.name)
+    state.start_iteration()
+    state.record_check_results(
+        [
+            CheckResult(
+                name="blocked",
+                command="git status",
+                exit_code=126,
+                stderr="check command blocked by policy: command 'git' is denied by policy",
+                policy_allowed=False,
+                policy_reason="command 'git' is denied by policy",
+            )
+        ]
+    )
+    state.finish("failed", "check failure and retry disabled")
+
+    markdown_path = write_report(loop, state, tmp_path / "report.md")
+    json_path = write_json_report(loop, state, tmp_path / "report.json")
+    markdown = markdown_path.read_text(encoding="utf-8")
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+
+    assert "Policy: command 'git' is denied by policy" in markdown
+    assert data["check_results"][0]["results"][0]["policy_allowed"] is False

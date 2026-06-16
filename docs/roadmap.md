@@ -28,12 +28,29 @@
 - `runbraid schema` machine-readable schema description
 - packaging metadata review
 
+## Done In v0.3
+
+- generic `command` provider for local agent CLIs and scripts
+- provider command timeout handling
+- provider command stdout, stderr, exit code, timing, and duration reporting
+- `safety.confirm_provider` separate from check confirmation
+- command-provider example using a safe local fake agent
+- README visual polish and clearer provider status
+
+## Done In v0.3.1
+
+- provider command allow/deny policies
+- check command allow/deny policies
+- executable path normalization for policy matching
+- dry-run command safety preview
+- policy results in markdown and JSON reports
+- safety-hardened command provider example
+
 ## Next
 
-- real provider adapters for tools such as Codex, Claude Code, and Aider
-- stronger command safety policies
 - checkpoint and resume support
 - structured step outputs
 - richer failure summaries
+- first-class adapters if the generic command provider is not enough
 - JSON schema file generation if external tooling needs it
 - more examples for common project types

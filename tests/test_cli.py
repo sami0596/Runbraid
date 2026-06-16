@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import sys
 
 try:
     import tomllib
@@ -51,6 +52,80 @@ def test_dry_run_prints_plan_without_reports(tmp_path: Path, capsys) -> None:
     assert not (tmp_path / "reports" / "run.json").exists()
 
 
+def test_dry_run_does_not_execute_command_provider(tmp_path: Path, capsys) -> None:
+    marker = tmp_path / "ran.txt"
+    script = tmp_path / "agent.py"
+    script.write_text(
+        f"from pathlib import Path\nPath(r'{marker}').write_text('ran')\n",
+        encoding="utf-8",
+    )
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(
+        f"""
+name: dry-command
+goal: Preview a command provider.
+provider: command
+provider_config:
+  command:
+    - {sys.executable}
+    - {script}
+safety:
+  allowed_provider_commands:
+    - {Path(sys.executable).name}
+  denied_provider_commands:
+    - git
+  allowed_check_commands:
+    - python
+  denied_check_commands:
+    - git
+steps:
+  - name: agent
+    prompt: Do not execute.
+max_iterations: 1
+""".strip(),
+        encoding="utf-8",
+    )
+
+    exit_code = main(["run", str(loop_file), "--dry-run", "--cwd", str(tmp_path)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "Provider: command" in captured.out
+    assert "Provider command policy: allowed by policy" in captured.out
+    assert not marker.exists()
+
+
+def test_dry_run_warns_when_command_policy_is_missing(tmp_path: Path, capsys) -> None:
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(
+        f"""
+name: dry-command-warning
+goal: Preview a command provider.
+provider: command
+provider_config:
+  command:
+    - {sys.executable}
+    - -c
+    - "print('not run')"
+steps:
+  - name: agent
+    prompt: Do not execute.
+checks:
+  - name: tests
+    command: {sys.executable} -c "raise SystemExit(0)"
+max_iterations: 1
+""".strip(),
+        encoding="utf-8",
+    )
+
+    exit_code = main(["run", str(loop_file), "--dry-run", "--cwd", str(tmp_path)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "Provider command policy warning: no allow/deny policy configured" in captured.out
+    assert "Check policy warning: no allow/deny policy configured" in captured.out
+
+
 def test_cli_prints_helpful_validation_error(tmp_path: Path, capsys) -> None:
     loop_file = tmp_path / "loop.yaml"
     loop_file.write_text(
@@ -84,11 +159,15 @@ def test_schema_command_prints_machine_readable_schema(capsys) -> None:
     assert data["version"] == __version__
     assert data["fields"]["name"]["required"] is True
     assert data["fields"]["output"]["properties"]["json_report_path"]["required"] is False
-    assert "manual" in data["fields"]["provider"]["allowed"]
+    assert data["fields"]["provider"]["allowed"] == ["command", "manual"]
+    assert data["fields"]["provider_config"]["properties"]["command"]["required"] is True
+    assert data["fields"]["safety"]["properties"]["confirm_provider"]["default"] is False
+    assert "allowed_provider_commands" in data["fields"]["safety"]["properties"]
+    assert "denied_check_commands" in data["fields"]["safety"]["properties"]
 
 
 def test_version_value_is_v021() -> None:
-    assert __version__ == "0.2.1"
+    assert __version__ == "0.3.1"
 
 
 def test_pyproject_version_matches_package_version() -> None:

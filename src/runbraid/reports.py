@@ -6,6 +6,8 @@ from pathlib import Path
 from runbraid.models import CheckResult, LoopDefinition
 from runbraid.state import RunState
 
+MAX_REPORT_OUTPUT_CHARS = 4000
+
 
 def write_report(loop: LoopDefinition, state: RunState, path: str | Path | None = None) -> Path:
     report_path = Path(path) if path is not None else loop.output.report_path
@@ -46,7 +48,7 @@ def _render_json_report(loop: LoopDefinition, state: RunState) -> dict[str, obje
                 "step_name": record.step_name,
                 "status": record.provider_status,
                 "message": record.provider_message,
-                "metadata": record.provider_metadata,
+                "metadata": _truncate_metadata(record.provider_metadata),
             }
             for record in state.step_records
         ],
@@ -82,6 +84,7 @@ def _render_report(loop: LoopDefinition, state: RunState) -> str:
                     f"{record.provider_status} {record.provider_message}".rstrip(),
                 ]
             )
+            lines.extend(_render_provider_metadata(record.provider_metadata))
     else:
         lines.append("- No provider steps were recorded.")
 
@@ -103,7 +106,10 @@ def _render_check_result(result: CheckResult) -> list[str]:
     lines = [
         f"- `{result.name}` {status} with exit code {result.exit_code}",
         f"  - Command: `{result.command}`",
+        f"  - Policy: {result.policy_reason}",
     ]
+    if result.policy_warning:
+        lines.append(f"  - Policy warning: {result.policy_warning}")
     if result.stdout.strip():
         lines.extend(["  - Stdout:", _indent_block(result.stdout)])
     if result.stderr.strip():
@@ -113,6 +119,42 @@ def _render_check_result(result: CheckResult) -> list[str]:
 
 def _indent_block(text: str) -> str:
     return "\n".join(f"    {line}" for line in text.strip().splitlines())
+
+
+def _render_provider_metadata(metadata: dict[str, object]) -> list[str]:
+    if metadata.get("provider") != "command":
+        return []
+    command = metadata.get("command", [])
+    command_text = " ".join(str(part) for part in command) if isinstance(command, list) else str(command)
+    lines = [
+        f"  - Provider command: `{command_text}`",
+        f"  - Provider exit code: {metadata.get('exit_code')}",
+        f"  - Provider policy: {metadata.get('policy_reason', 'not recorded')}",
+    ]
+    if metadata.get("policy_warning"):
+        lines.append(f"  - Provider policy warning: {metadata.get('policy_warning')}")
+    stdout = str(metadata.get("stdout") or "")
+    stderr = str(metadata.get("stderr") or "")
+    if stdout.strip():
+        lines.extend(["  - Provider stdout:", _indent_block(truncate_text(stdout))])
+    if stderr.strip():
+        lines.extend(["  - Provider stderr:", _indent_block(truncate_text(stderr))])
+    return lines
+
+
+def truncate_text(text: str, limit: int = MAX_REPORT_OUTPUT_CHARS) -> str:
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + "\n[truncated]"
+
+
+def _truncate_metadata(metadata: dict[str, object]) -> dict[str, object]:
+    clean = dict(metadata)
+    for key in ("stdout", "stderr"):
+        value = clean.get(key)
+        if isinstance(value, str):
+            clean[key] = truncate_text(value)
+    return clean
 
 
 def _check_result_to_json(result: CheckResult) -> dict[str, object]:
@@ -125,4 +167,7 @@ def _check_result_to_json(result: CheckResult) -> dict[str, object]:
         "stdout": result.stdout,
         "stderr": result.stderr,
         "duration_seconds": result.duration_seconds,
+        "policy_allowed": result.policy_allowed,
+        "policy_reason": result.policy_reason,
+        "policy_warning": result.policy_warning,
     }

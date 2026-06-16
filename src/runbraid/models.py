@@ -33,6 +33,17 @@ class SafetyLimits:
     max_prompt_chars: int = 12000
     max_check_seconds: int = 300
     confirm_checks: bool = False
+    confirm_provider: bool = False
+    allowed_provider_commands: list[str] = field(default_factory=list)
+    denied_provider_commands: list[str] = field(default_factory=list)
+    allowed_check_commands: list[str] = field(default_factory=list)
+    denied_check_commands: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ProviderConfig:
+    command: list[str] = field(default_factory=list)
+    timeout_seconds: int = 300
 
 
 @dataclass(frozen=True)
@@ -47,6 +58,7 @@ class LoopDefinition:
     description: str
     goal: str
     provider: str
+    provider_config: ProviderConfig = field(default_factory=ProviderConfig)
     inputs: dict[str, Any] = field(default_factory=dict)
     steps: list[StepDefinition] = field(default_factory=list)
     checks: list[CheckDefinition] = field(default_factory=list)
@@ -66,6 +78,9 @@ class CheckResult:
     stderr: str = ""
     duration_seconds: float = 0.0
     skipped: bool = False
+    policy_allowed: bool = True
+    policy_reason: str = "allowed by default"
+    policy_warning: str = ""
 
     @property
     def passed(self) -> bool:
