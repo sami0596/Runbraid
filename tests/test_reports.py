@@ -155,3 +155,33 @@ def test_reports_include_check_policy_result(tmp_path: Path) -> None:
 
     assert "Policy: command 'git' is denied by policy" in markdown
     assert data["check_results"][0]["results"][0]["policy_allowed"] is False
+
+
+def test_reports_include_checkpoint_metadata(tmp_path: Path) -> None:
+    loop = LoopDefinition(
+        name="checkpoint-report",
+        description="Report checkpoint metadata.",
+        goal="Capture checkpoint metadata.",
+        provider="manual",
+        inputs={},
+        steps=[StepDefinition(name="agent", prompt="Run.")],
+        checks=[],
+        max_iterations=1,
+        output=OutputConfig(report_path=Path("report.md"), json_report_path=Path("report.json")),
+    )
+    state = RunState(loop_name=loop.name)
+    state.checkpoint_path = tmp_path / ".runbraid" / "checkpoints" / "run.json"
+    state.resumed = True
+    state.resumed_from = tmp_path / "old.json"
+    state.finish("success", "all checks passed")
+
+    markdown_path = write_report(loop, state, tmp_path / "report.md")
+    json_path = write_json_report(loop, state, tmp_path / "report.json")
+    markdown = markdown_path.read_text(encoding="utf-8")
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+
+    assert "Checkpoint:" in markdown
+    assert "Resumed: yes" in markdown
+    assert data["checkpoint_path"] == str(state.checkpoint_path)
+    assert data["resumed"] is True
+    assert data["resumed_from"] == str(state.resumed_from)

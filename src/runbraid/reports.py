@@ -42,6 +42,9 @@ def _render_json_report(loop: LoopDefinition, state: RunState) -> dict[str, obje
         "ended_at": state.finished_at.isoformat() if state.finished_at else None,
         "duration_seconds": state.duration_seconds,
         "iterations": state.iteration,
+        "checkpoint_path": str(state.checkpoint_path) if state.checkpoint_path else None,
+        "resumed": state.resumed,
+        "resumed_from": str(state.resumed_from) if state.resumed_from else None,
         "provider_actions": [
             {
                 "iteration": record.iteration,
@@ -71,10 +74,12 @@ def _render_report(loop: LoopDefinition, state: RunState) -> str:
         f"- Reason: {state.reason or 'not finished'}",
         f"- Iterations: {state.iteration}",
         f"- Goal: {loop.goal}",
-        "",
-        "## Steps",
-        "",
+        f"- Checkpoint: {state.checkpoint_path or 'disabled'}",
+        f"- Resumed: {'yes' if state.resumed else 'no'}",
     ]
+    if state.resumed_from:
+        lines.append(f"- Resumed from: {state.resumed_from}")
+    lines.extend(["", "## Steps", ""])
 
     if state.step_records:
         for record in state.step_records:

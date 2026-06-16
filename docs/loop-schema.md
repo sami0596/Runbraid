@@ -2,7 +2,9 @@
 
 Loop files are YAML. Run `runbraid schema` to print a machine-readable description of the supported fields.
 
-Runbraid v0.3 supports `manual` and `command`.
+Runbraid v0.4.1 supports `manual` and `command`.
+
+Checkpoint paths are CLI/runtime options, not loop YAML fields. Use `--checkpoint-path`, `--resume`, or `--no-checkpoint` when invoking `runbraid run`.
 
 ## Field Reference
 

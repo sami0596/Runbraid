@@ -2,7 +2,7 @@
 
 Providers are the boundary between Runbraid and a coding agent.
 
-Runbraid v0.3 ships two providers:
+Runbraid v0.4 ships two providers:
 
 - `manual`: prints the prompt and waits for the user to continue
 - `command`: runs a configured local command and sends the rendered prompt through stdin
@@ -24,6 +24,8 @@ It returns:
 - status
 - optional message
 - optional metadata
+
+Provider results are stored in checkpoints after each completed step. When a run is resumed, Runbraid skips provider steps already recorded for the current iteration.
 
 ## Manual Provider
 

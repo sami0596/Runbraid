@@ -50,6 +50,39 @@ def test_dry_run_prints_plan_without_reports(tmp_path: Path, capsys) -> None:
     assert str(tmp_path / "reports" / "run.json") in captured.out
     assert not (tmp_path / "reports" / "run.md").exists()
     assert not (tmp_path / "reports" / "run.json").exists()
+    assert not (tmp_path / ".runbraid" / "checkpoints").exists()
+
+
+def test_cli_no_checkpoint_disables_checkpoint_writing(tmp_path: Path, capsys) -> None:
+    script = tmp_path / "agent.py"
+    script.write_text("print('agent ok')\n", encoding="utf-8")
+    loop_file = tmp_path / "loop.yaml"
+    loop_file.write_text(
+        f"""
+name: no-checkpoint-loop
+goal: Run without checkpoint files.
+provider: command
+provider_config:
+  command:
+    - {sys.executable}
+    - {script}
+safety:
+  allowed_provider_commands:
+    - {Path(sys.executable).name}
+steps:
+  - name: agent
+    prompt: Run once.
+max_iterations: 1
+""".strip(),
+        encoding="utf-8",
+    )
+
+    exit_code = main(["run", str(loop_file), "--cwd", str(tmp_path), "--no-checkpoint"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "Checkpoint:" not in captured.out
+    assert not (tmp_path / ".runbraid" / "checkpoints").exists()
 
 
 def test_dry_run_does_not_execute_command_provider(tmp_path: Path, capsys) -> None:
@@ -166,8 +199,8 @@ def test_schema_command_prints_machine_readable_schema(capsys) -> None:
     assert "denied_check_commands" in data["fields"]["safety"]["properties"]
 
 
-def test_version_value_is_v021() -> None:
-    assert __version__ == "0.3.1"
+def test_version_value_is_v041() -> None:
+    assert __version__ == "0.4.1"
 
 
 def test_pyproject_version_matches_package_version() -> None:

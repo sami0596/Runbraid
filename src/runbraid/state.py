@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from runbraid.checks import all_checks_passed, format_failures
 from runbraid.models import CheckResult
@@ -32,10 +33,12 @@ class CheckRun:
 @dataclass
 class RunState:
     loop_name: str
+    run_id: str = field(default_factory=lambda: uuid4().hex)
     iteration: int = 0
     status: str = "running"
     reason: str = ""
     started_at: datetime = field(default_factory=utc_now)
+    updated_at: datetime = field(default_factory=utc_now)
     finished_at: datetime | None = None
     step_records: list[StepRecord] = field(default_factory=list)
     check_runs: list[CheckRun] = field(default_factory=list)
@@ -43,9 +46,13 @@ class RunState:
     failures: list[str] = field(default_factory=list)
     report_path: Path | None = None
     json_report_path: Path | None = None
+    checkpoint_path: Path | None = None
+    resumed: bool = False
+    resumed_from: Path | None = None
 
     def start_iteration(self) -> None:
         self.iteration += 1
+        self.touch()
 
     def record_provider_result(self, step_name: str, result: ProviderResult) -> None:
         self.step_records.append(
@@ -57,11 +64,13 @@ class RunState:
                 provider_metadata=dict(result.metadata),
             )
         )
+        self.touch()
 
     def record_check_results(self, results: list[CheckResult]) -> None:
         self.last_check_results = results
         self.check_runs.append(CheckRun(iteration=self.iteration, results=results))
         self.failures = format_failures(results)
+        self.touch()
 
     def checks_passed(self) -> bool:
         return all_checks_passed(self.last_check_results)
@@ -70,6 +79,10 @@ class RunState:
         self.status = status
         self.reason = reason
         self.finished_at = utc_now()
+        self.touch()
+
+    def touch(self) -> None:
+        self.updated_at = utc_now()
 
     @property
     def duration_seconds(self) -> float:

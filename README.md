@@ -1,12 +1,12 @@
 # Runbraid
 
-![Version](https://img.shields.io/badge/version-0.3.1-blue)
+![Version](https://img.shields.io/badge/version-0.4.1-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 **Stop prompting coding agents manually. Start designing loops that prompt them.**
 
-Runbraid is a CLI-first loop engine for coding agents. You define a repeatable loop once; Runbraid renders prompts, calls a provider, runs checks, feeds failures back into the next iteration, and writes reports.
+Runbraid is a CLI-first framework for designing repeatable loops around coding agents. You define a loop once; Runbraid renders prompts, calls a provider, runs checks, feeds failures back into the next iteration, writes checkpoints, and produces reports.
 
 Runbraid is not another coding agent. It is the local workflow layer around coding agents.
 
@@ -22,17 +22,26 @@ loop.yaml -> Runbraid -> provider -> checks -> retry or report
 - sends command-provider prompts through stdin by default
 - runs local checks such as tests, lint, or build commands
 - supports allow/deny command policies for providers and checks
+- writes readable checkpoints and can resume stopped runs
 - writes markdown and optional JSON reports
 - supports dry-run previews and schema export
 
 ## Current Status
 
-Runbraid v0.3.1 is local-first. It ships:
+Runbraid v0.4.1 is early and local-first. It ships:
 
 - `manual`: prints prompts and waits for you to continue
 - `command`: runs a configured local command, such as a coding-agent CLI
 
-There are no hardcoded Codex, Claude Code, or Aider integrations yet. The command provider is the first real provider step and is intentionally generic. Users should adjust command examples for the tools installed on their machine.
+There are no hardcoded Codex, Claude Code, or Aider integrations yet. The command provider is intentionally generic, and users should adjust command examples for the tools installed on their machine.
+
+## Project Maturity
+
+v0.4.1 is an early public-release candidate. It is useful for local experiments and repeatable team workflows, but it should be reviewed carefully before use in sensitive repositories.
+
+## Why Runbraid Is Different
+
+Prompt engineering improves one request. Loop engineering designs the system around the request: plan, act, test, review, fix, retry, and report. Runbraid is that loop layer. It does not try to be the agent.
 
 ## Who This Is For
 
@@ -60,6 +69,14 @@ Preview a loop without running a provider or checks:
 runbraid run ./examples/loops/feature.yaml --dry-run
 ```
 
+## Safe First Run
+
+Start with dry-run mode so you can inspect provider commands, check commands, report paths, and command safety policy before anything executes:
+
+```bash
+runbraid run ./examples/loops/safe-command-provider.yaml --dry-run
+```
+
 Run the manual provider loop:
 
 ```bash
@@ -82,6 +99,12 @@ Print the supported loop schema description:
 
 ```bash
 runbraid schema
+```
+
+Resume from a checkpoint:
+
+```bash
+runbraid run ./examples/loops/feature.yaml --resume .runbraid/checkpoints/some-run.json
 ```
 
 ## Compact Example
@@ -141,12 +164,20 @@ That example is illustrative. Confirm the correct CLI syntax for your installed 
 
 ```bash
 runbraid run LOOP_FILE [--task TEXT] [--input-file PATH] [--cwd PATH]
+runbraid run LOOP_FILE [--checkpoint-path PATH] [--no-checkpoint]
+runbraid run LOOP_FILE --resume CHECKPOINT_FILE
 runbraid run LOOP_FILE --dry-run
 runbraid schema
 runbraid --version
 ```
 
 Relative report paths are written under the selected working directory.
+
+## Checkpoints
+
+Normal runs write checkpoint JSON under `.runbraid/checkpoints/` after each provider step and check phase. Use `--checkpoint-path` to choose a specific file, or `--no-checkpoint` to disable checkpoint writing.
+
+Checkpoint resume validates the loop name and provider before continuing. Dry-run mode never writes checkpoints. See [docs/checkpoints.md](docs/checkpoints.md).
 
 ## Safety Notes
 
@@ -166,9 +197,20 @@ safety:
 
 Dry-run shows whether provider and check commands pass policy and warns when no allow/deny policy is configured.
 
+## Docs
+
+- [Documentation overview](docs/index.md)
+- [Loop engineering](docs/loop-engineering.md)
+- [Architecture](docs/architecture.md)
+- [Loop schema](docs/loop-schema.md)
+- [Providers](docs/providers.md)
+- [Safety](docs/safety.md)
+- [Checkpoints](docs/checkpoints.md)
+- [Roadmap](docs/roadmap.md)
+- [Security](SECURITY.md)
+
 ## Roadmap
 
-- checkpoint and resume support
 - structured step outputs
 - richer failure summaries
 - optional first-class adapters once the generic provider boundary has proven stable

@@ -46,9 +46,24 @@
 - policy results in markdown and JSON reports
 - safety-hardened command provider example
 
+## Done In v0.4
+
+- checkpoint writing during normal runs
+- resume from checkpoint with loop/provider validation
+- checkpoint CLI flags: `--resume`, `--checkpoint-path`, and `--no-checkpoint`
+- checkpoint metadata in markdown and JSON reports
+- checkpoint and resume documentation
+
+## Done In v0.4.1
+
+- release-readiness documentation polish
+- version drift cleanup across docs, package metadata, and schema output
+- repository basics: `.gitignore`, changelog, contributing guide, security policy, and code of conduct
+- docs overview page for public GitHub readers
+- README safe-first-run and project maturity sections
+
 ## Next
 
-- checkpoint and resume support
 - structured step outputs
 - richer failure summaries
 - first-class adapters if the generic command provider is not enough

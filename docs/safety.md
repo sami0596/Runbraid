@@ -2,7 +2,7 @@
 
 Runbraid runs local commands. Treat loop files as executable workflow definitions.
 
-## v0.3.1 Safety Controls
+## v0.4.1 Safety Controls
 
 `max_iterations`
 : Prevents unbounded retry loops.
@@ -38,6 +38,12 @@ If an allowed list is configured, only commands whose executable matches that li
 Runbraid matches only the executable, not the full command. It normalizes common executable shapes so `python`, `python.exe`, `/usr/bin/python`, and `C:\Tools\Python\python.exe` are treated as `python`.
 
 No commands are blocked by default. Dry-run warns when command execution has no allow/deny policy.
+
+## Checkpoint And Resume Safety
+
+Normal runs write checkpoint JSON under `.runbraid/checkpoints/`. Checkpoints are intended to be readable so you can inspect what Runbraid believes has already happened.
+
+Resume validates the checkpoint loop name and provider against the selected loop file. If they do not match, Runbraid stops with a clear error instead of continuing from the wrong state.
 
 ## Local Command Risk
 

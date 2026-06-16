@@ -29,6 +29,6 @@ Runbraid makes those decisions explicit. The loop says which checks matter, when
 - safety limits that prevent runaway execution
 - reports for later review
 
-## What Does Not Belong In v0.3
+## What Does Not Belong In v0.4
 
-Runbraid v0.3 does not pretend to be an agent and does not include fake hosted integrations. The manual provider prints prompts for human-driven loops. The command provider runs configured local commands, but it does not assume a specific Codex, Claude Code, or Aider command shape.
+Runbraid v0.4 does not pretend to be an agent and does not include fake hosted integrations. The manual provider prints prompts for human-driven loops. The command provider runs configured local commands, but it does not assume a specific Codex, Claude Code, or Aider command shape.

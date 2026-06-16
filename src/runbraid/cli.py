@@ -6,10 +6,11 @@ import sys
 from pathlib import Path
 
 from runbraid import __version__
+from runbraid.checkpoint import CheckpointError
 from runbraid.loader import LoopValidationError
+from runbraid.loader import load_loop
 from runbraid.policy import evaluate_command_policy
 from runbraid.runner import LoopRunner, resolve_output_path
-from runbraid.loader import load_loop
 from runbraid.schema import loop_schema
 
 
@@ -39,6 +40,17 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--task", help="task input to include in the loop prompt")
     run_parser.add_argument("--input-file", type=Path, help="file containing task input")
     run_parser.add_argument("--cwd", type=Path, default=Path.cwd(), help="working directory")
+    run_parser.add_argument("--resume", type=Path, help="resume from a checkpoint JSON file")
+    run_parser.add_argument(
+        "--checkpoint-path",
+        type=Path,
+        help="write checkpoint state to a specific JSON file",
+    )
+    run_parser.add_argument(
+        "--no-checkpoint",
+        action="store_true",
+        help="disable checkpoint writing for this run",
+    )
     run_parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -59,9 +71,19 @@ def _run(args: argparse.Namespace) -> int:
         if args.dry_run:
             _dry_run(args.loop_file, task_input=task_input, cwd=args.cwd)
             return 0
-        state = LoopRunner().run(args.loop_file, task_input=task_input, cwd=args.cwd)
+        state = LoopRunner().run(
+            args.loop_file,
+            task_input=task_input,
+            cwd=args.cwd,
+            checkpoint_enabled=not args.no_checkpoint,
+            checkpoint_path=args.checkpoint_path,
+            resume_checkpoint=args.resume,
+        )
     except LoopValidationError as exc:
         print(f"Loop validation failed: {exc}", file=sys.stderr)
+        return 1
+    except CheckpointError as exc:
+        print(f"Checkpoint failed: {exc}", file=sys.stderr)
         return 1
     except (ValueError, OSError) as exc:
         print(f"Run failed: {exc}", file=sys.stderr)
@@ -70,6 +92,10 @@ def _run(args: argparse.Namespace) -> int:
     print(f"Runbraid: {state.loop_name}")
     print(f"Status: {state.status}")
     print(f"Reason: {state.reason}")
+    if state.checkpoint_path:
+        print(f"Checkpoint: {state.checkpoint_path}")
+    if state.resumed_from:
+        print(f"Resumed from: {state.resumed_from}")
     if state.report_path:
         print(f"Markdown report: {state.report_path}")
     if state.json_report_path:
