@@ -1,0 +1,34 @@
+# Loop Engineering
+
+Prompt engineering focuses on better one-shot instructions.
+
+Loop engineering focuses on the repeatable system around an agent: plan, act, test, review, fix, and repeat.
+
+Runbraid treats that system as a first-class artifact. A loop file records the goal, prompts, checks, retry behavior, exit conditions, safety limits, and report path. The same loop can be run again for similar work without rebuilding the workflow by hand.
+
+## Why Loops Matter
+
+Manual agent use often looks like this:
+
+1. Write a prompt.
+2. Wait for code.
+3. Run tests.
+4. Paste failures back.
+5. Ask for another attempt.
+6. Repeat until it works or time runs out.
+
+Runbraid makes those decisions explicit. The loop says which checks matter, when failures should be retried, and when to stop safely.
+
+## What Belongs In A Loop
+
+- a concrete goal
+- step prompts that can be reused
+- checks that prove useful progress
+- retry rules for check failures
+- exit conditions for success and failure
+- safety limits that prevent runaway execution
+- a report for later review
+
+## What Does Not Belong In v0.1
+
+Runbraid v0.1 does not pretend to be an agent and does not include fake vendor integrations. The manual provider prints the prompt that would be sent to a coding agent and lets the user continue manually.

@@ -1,0 +1,27 @@
+name: bugfix
+description: Reproduce, fix, and verify a bug with a repeatable loop.
+goal: Fix the reported bug and keep regression checks passing.
+provider: manual
+inputs:
+  task: Describe the bug, expected behavior, and any reproduction steps.
+steps:
+  - name: reproduce
+    prompt: Identify the likely failing behavior and create or run a focused check.
+  - name: fix
+    prompt: Apply the smallest fix that addresses the reproduced behavior.
+  - name: verify
+    prompt: Review the fix and confirm the regression path is covered.
+checks:
+  - name: tests
+    command: python -m pytest -q
+retry:
+  on_check_failure: true
+exit:
+  success: all_checks_pass
+  failure: max_iterations
+max_iterations: 3
+safety:
+  max_prompt_chars: 12000
+  max_check_seconds: 300
+output:
+  report_path: .runbraid/reports/bugfix.md

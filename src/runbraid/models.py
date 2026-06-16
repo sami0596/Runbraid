@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True)
+class StepDefinition:
+    name: str
+    prompt: str
+
+
+@dataclass(frozen=True)
+class CheckDefinition:
+    name: str
+    command: str
+
+
+@dataclass(frozen=True)
+class RetryRules:
+    on_check_failure: bool = True
+
+
+@dataclass(frozen=True)
+class ExitConditions:
+    success: str = "all_checks_pass"
+    failure: str = "max_iterations"
+
+
+@dataclass(frozen=True)
+class SafetyLimits:
+    max_prompt_chars: int = 12000
+    max_check_seconds: int = 300
+
+
+@dataclass(frozen=True)
+class OutputConfig:
+    report_path: Path = Path(".runbraid/report.md")
+
+
+@dataclass(frozen=True)
+class LoopDefinition:
+    name: str
+    description: str
+    goal: str
+    provider: str
+    inputs: dict[str, Any] = field(default_factory=dict)
+    steps: list[StepDefinition] = field(default_factory=list)
+    checks: list[CheckDefinition] = field(default_factory=list)
+    retry: RetryRules = field(default_factory=RetryRules)
+    exit: ExitConditions = field(default_factory=ExitConditions)
+    max_iterations: int = 1
+    safety: SafetyLimits = field(default_factory=SafetyLimits)
+    output: OutputConfig = field(default_factory=OutputConfig)
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    command: str
+    exit_code: int
+    stdout: str = ""
+    stderr: str = ""
+    duration_seconds: float = 0.0
+
+    @property
+    def passed(self) -> bool:
+        return self.exit_code == 0
